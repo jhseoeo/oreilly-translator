@@ -1,0 +1,22 @@
+{
+	"manifest_version": 3,
+	"name": "CheckChool",
+	"version": "1.0.0",
+	"description": "특정 사이트의 출석 체크를 자동으로 진행하는 크롬 익스텐션",
+	"permissions": ["storage", "alarms", "activeTab"],
+	"host_permissions": ["*://*/*"],
+	"background": {
+		"service_worker": "background/service-worker.js",
+		"type": "module"
+	},
+	"action": {
+		"default_popup": "popup.html"
+	},
+	"content_scripts": [
+		{
+			"matches": ["*://*/*"],
+			"js": ["content/content-script.js"],
+			"type": "module"
+		}
+	]
+}
