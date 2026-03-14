@@ -1,119 +1,84 @@
-# SvelteKit Chrome Extension Template
+# O'Reilly Translator
 
-A modern Chrome extension template built with SvelteKit, TypeScript, and Tailwind CSS v4.
+O'Reilly 전자책 페이지를 실시간 스트리밍으로 번역하는 Chrome 확장 프로그램.
+
+Gemini API를 사용하여 `learning.oreilly.com` 책 페이지의 본문을 원하는 언어로 번역합니다. 번역 중 텍스트가 실시간으로 표시되며, 핵심 기술 용어는 원문을 괄호에 병기합니다.
 
 ## Features
 
-- **SvelteKit**: Full-featured framework with routing, SSG support
-- **TypeScript**: Type-safe development for extension scripts
-- **Svelte 5**: Latest Svelte with modern reactivity
-- **Tailwind CSS v4**: Utility-first CSS framework
-- **ESBuild**: Fast bundling for background and content scripts
-- **Automated Build**: Automatic manifest generation and script bundling
-- **Chrome Extension Manifest V3**: Latest extension platform
-
-## Project Structure
-
-```
-.
-├── src/
-│   ├── routes/
-│   │   └── popup.html/          # Extension popup (SvelteKit route)
-│   ├── background/
-│   │   └── service-worker.ts    # Background service worker
-│   ├── content/
-│   │   └── content-script.ts    # Content script injected into pages
-│   └── lib/                     # Shared components and utilities
-├── scripts/
-│   ├── bundle.mjs               # Bundles TypeScript scripts with esbuild
-│   ├── generate-manifest.ts     # Generates manifest.json
-│   └── remove-inline-scripts.mjs # Extracts inline scripts for CSP
-├── static/                      # Static assets
-└── build/                       # Output directory
-```
+- **실시간 스트리밍 번역** — Gemini SSE 스트리밍으로 번역 텍스트가 즉시 표시
+- **핵심 용어 원문 병기** — 기술 키워드는 `의존성 주입(dependency injection)` 형태로 번역
+- **번역 캐시** — 이미 번역한 페이지는 재방문 시 즉시 로드
+- **자동 번역** — 챕터 이동 시 자동으로 번역 실행 (설정에서 활성화)
+- **원문/번역 토글** — 버튼 클릭으로 원문과 번역문 전환
+- **코드 블록 보존** — `<pre>`, `<code>` 등 코드 영역은 번역하지 않고 원본 유지
 
 ## Getting Started
 
 ### Prerequisites
 
 - Node.js 18+
-- npm, pnpm, or yarn
+- [Gemini API Key](https://aistudio.google.com/apikey)
 
 ### Installation
 
 ```bash
 npm install
-```
-
-### Development
-
-```bash
-npm run dev
-```
-
-This starts the development server for the popup UI. To test the extension:
-
-1. Run `npm run build`
-2. Open Chrome and navigate to `chrome://extensions/`
-3. Enable "Developer mode"
-4. Click "Load unpacked" and select the `build` directory
-
-### Building for Production
-
-```bash
 npm run build
 ```
 
-This command:
-1. Builds the SvelteKit app (popup UI)
-2. Removes inline scripts (CSP compliance)
-3. Generates `manifest.json` with proper configuration
-4. Bundles background service worker and content script with esbuild
+### Chrome에 로드
 
-Output is placed in the `build/` directory, ready to be loaded as an unpacked extension or packaged for distribution.
+1. Chrome에서 `chrome://extensions` 접속
+2. 우측 상단 **개발자 모드** 켜기
+3. **압축해제된 확장 프로그램을 로드합니다** 클릭 → `build` 폴더 선택
+4. 확장 프로그램 팝업에서 **Gemini API Key** 입력 후 Save
 
-## Available Scripts
-
-- `npm run dev` - Start development server
-- `npm run build` - Build extension for production
-- `npm run preview` - Preview production build
-- `npm run check` - Run type checking
-- `npm run check:watch` - Run type checking in watch mode
-- `npm run lint` - Lint code with ESLint and Prettier
-- `npm run format` - Format code with Prettier
-
-## Extension Configuration
-
-Edit `scripts/generate-manifest.ts` to customize:
-- Extension name, version, description
-- Permissions and host permissions
-- Content script match patterns
-- Background service worker configuration
-- Popup settings
+`learning.oreilly.com` 책 페이지에서 우하단 **Translate** 버튼이 나타납니다.
 
 ## Tech Stack
 
-- **Framework**: SvelteKit 2
+- **Framework**: SvelteKit 2 + Svelte 5
 - **Language**: TypeScript 5
-- **UI Library**: Svelte 5
 - **Styling**: Tailwind CSS 4
 - **Bundler**: Vite 7 + ESBuild
-- **Linting**: ESLint 9 + Prettier 3
-- **Adapter**: @sveltejs/adapter-static
+- **LLM**: Gemini 2.5 Flash (SSE Streaming)
+- **Testing**: Playwright (E2E)
+- **Extension**: Chrome Manifest V3
 
-## Key Concepts
+## Project Structure
 
-### Popup UI
-The popup is a SvelteKit route (`src/routes/popup.html/+page.svelte`) that gets built as a static page. This allows you to use the full power of SvelteKit for your extension popup.
+```
+src/
+├── routes/popup.html/      # 확장 프로그램 팝업 UI (SvelteKit)
+├── background/
+│   └── service-worker.ts   # 번역 캐시 관리
+├── content/
+│   └── content-script.ts   # 페이지 번역 + 스트리밍 UI
+└── lib/
+    ├── llm/
+    │   ├── gemini.ts       # Gemini API (batch + streaming)
+    │   ├── prompt.ts       # 번역 프롬프트
+    │   └── types.ts        # LLMProvider 인터페이스
+    ├── chunker.ts          # HTML 청킹 + 코드 블록 보존
+    └── cache.ts            # chrome.storage 기반 캐시
+```
 
-### Background Service Worker
-The background service worker (`src/background/service-worker.ts`) is bundled separately with esbuild and runs persistently in the background.
+## E2E Tests
 
-### Content Scripts
-Content scripts (`src/content/content-script.ts`) are injected into web pages and bundled with esbuild.
+테스트에는 O'Reilly 로그인 세션이 필요합니다.
 
-### CSP Compliance
-The build process automatically extracts inline scripts to separate files to comply with Chrome Extension Content Security Policy.
+```bash
+# 1. .env 설정
+cp .env.example .env
+# .env에 OREILLY_EMAIL, OREILLY_PASSWORD, GEMINI_API_KEY 입력
+
+# 2. 로그인 세션 생성
+npm run test:login
+
+# 3. 테스트 실행
+npm run test
+```
 
 ## License
 
