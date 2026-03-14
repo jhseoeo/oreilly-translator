@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-O'Reilly Translator is a Chrome Extension (Manifest V3) that translates book content on `learning.oreilly.com` using LLM APIs (OpenAI, Claude, Gemini). Built with SvelteKit + TypeScript + Tailwind CSS v4, using `@sveltejs/adapter-static` for static output.
+O'Reilly Translator is a Chrome Extension (Manifest V3) that translates book content on `learning.oreilly.com` using Gemini API with SSE streaming. Built with SvelteKit + TypeScript + Tailwind CSS v4, using `@sveltejs/adapter-static` for static output.
 
 O'Reilly 챕터는 하나의 긴 HTML 문서 구조. `#sbo-rt-content` 안에 전체 챕터 콘텐츠가 들어있으며, h2 섹션 등 HTML 구조 단위로 청크를 분할하여 순차 번역한다. 이전 청크의 번역 결과를 다음 청크 프롬프트에 컨텍스트로 포함하여 맥락을 유지한다.
 
@@ -36,7 +36,7 @@ To test the extension manually: `npm run build`, then load `build/` as unpacked 
 
 2. **Content Script** (`src/content/content-script.ts`) — Injected into `learning.oreilly.com/library/view/*` pages. O'Reilly는 전자책 구조로 페이지 단위 콘텐츠를 `#sbo-rt-content`에 렌더링함. 페이지 단위로 전체 번역하며, 원문/번역 토글 및 자동 번역 기능 제공.
 
-3. **Background Service Worker** (`src/background/service-worker.ts`) — Content script로부터 번역 요청을 받아 선택된 LLM API를 호출하고 결과를 반환. 번역 캐시 관리도 담당.
+3. **Background Service Worker** (`src/background/service-worker.ts`) — 번역 캐시 관리만 담당 (get/set/clear/stats). 번역 API 호출은 content script에서 직접 수행.
 
 ### Build pipeline (`npm run build`)
 
@@ -46,9 +46,9 @@ To test the extension manually: `npm run build`, then load `build/` as unpacked 
 3. `scripts/generate-manifest.ts` — Writes `build/manifest.json` with permissions, content_scripts config, etc.
 4. `scripts/bundle.mjs` — Uses esbuild to bundle `content-script.ts` and `service-worker.ts` as IIFE to `build/`
 
-### Message passing flow
+### Translation flow
 
-Content Script → `chrome.runtime.sendMessage` → Service Worker → LLM API (OpenAI/Claude/Gemini) → response back to content script.
+Content script calls Gemini streaming API directly (bypasses service worker to avoid MV3 lifecycle issues). Service worker handles cache operations only via `chrome.runtime.sendMessage`.
 
 ### SvelteKit configuration
 
@@ -69,12 +69,13 @@ Content Script → `chrome.runtime.sendMessage` → Service Worker → LLM API (
   - 테스트 URL: `https://learning.oreilly.com/library/view/cloud-native-go/9781098156411/ch01.html`
   - O'Reilly 로그인 및 API 키는 `.env`에서 관리
 
-## Supported LLM providers
+## LLM
 
-| Provider | API | Model (default) |
-|----------|-----|-----------------|
-| OpenAI | Chat Completions | gpt-4o-mini |
-| Claude | Messages API | claude-sonnet-4-20250514 |
-| Gemini | generateContent | gemini-2.5-flash |
+Gemini 2.5 Flash only. Content script calls `streamGenerateContent?alt=sse` directly. API key is set in the popup.
 
-각 provider별 API 키를 팝업에서 개별 입력/저장.
+## E2E Testing Gotchas
+
+- `tests/e2e/.auth/user-data` 디렉토리는 O'Reilly 로그인 세션 보존 — 삭제 시 재로그인 필요하며 Akamai 봇 탐지에 걸릴 수 있음
+- `setup-login.ts`와 `fixtures/extension.ts`는 동일한 브라우저 설정을 사용해야 함 (기본 Playwright Chromium, `channel: 'chrome'` 사용 금지)
+- `channel: 'chrome'`은 `context.serviceWorkers()` 감지를 깨뜨림
+- `chrome.runtime.reload()`를 테스트 fixture에서 절대 호출하지 말 것 — persistent context가 영구 손상됨
