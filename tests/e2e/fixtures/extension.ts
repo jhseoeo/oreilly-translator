@@ -10,6 +10,21 @@ chromium.use(StealthPlugin());
 const AUTH_DIR = path.resolve('tests/e2e/.auth');
 const USER_DATA_DIR = path.join(AUTH_DIR, 'user-data');
 
+async function getServiceWorker(context: BrowserContext) {
+	// 이미 떠 있으면 바로 반환
+	if (context.serviceWorkers().length > 0) {
+		return context.serviceWorkers()[0];
+	}
+	// 폴링으로 최대 10초 대기
+	for (let i = 0; i < 20; i++) {
+		await new Promise((r) => setTimeout(r, 500));
+		if (context.serviceWorkers().length > 0) {
+			return context.serviceWorkers()[0];
+		}
+	}
+	throw new Error('Service worker not found after 10s — extension may not be loaded');
+}
+
 export const test = base.extend<{ context: BrowserContext; extensionId: string }>({
 	// eslint-disable-next-line no-empty-pattern
 	context: async ({}, use) => {
@@ -30,26 +45,18 @@ export const test = base.extend<{ context: BrowserContext; extensionId: string }
 			viewport: { width: 1280, height: 720 }
 		});
 
+		// 서비스 워커 대기 — MV3 lazy loading 대응
+		let background = await getServiceWorker(context);
+
 		// 이전 테스트에서 남은 확장 프로그램 설정 초기화
 		// (로그인 세션 쿠키는 유지, chrome.storage.local만 초기화)
-		let background: ReturnType<BrowserContext['serviceWorkers']>[number];
-		if (context.serviceWorkers().length > 0) {
-			background = context.serviceWorkers()[0];
-		} else {
-			background = await context.waitForEvent('serviceworker');
-		}
 		await background.evaluate(() => chrome.storage.local.clear());
 
 		await use(context);
 		await context.close();
 	},
 	extensionId: async ({ context }, use) => {
-		let background: ReturnType<BrowserContext['serviceWorkers']>[number];
-		if (context.serviceWorkers().length > 0) {
-			background = context.serviceWorkers()[0];
-		} else {
-			background = await context.waitForEvent('serviceworker');
-		}
+		const background = await getServiceWorker(context);
 		const extensionId = background.url().split('/')[2];
 		await use(extensionId);
 	}

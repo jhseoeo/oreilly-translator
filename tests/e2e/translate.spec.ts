@@ -84,6 +84,14 @@ test.describe('Translation', () => {
 		await setupGeminiSettings(context, extensionId);
 
 		const page = await context.newPage();
+
+		// Capture console messages for debugging
+		page.on('console', (msg) => {
+			if (msg.text().includes("O'Reilly Translator")) {
+				console.log(`[PAGE ${msg.type()}] ${msg.text()}`);
+			}
+		});
+
 		await navigateAndWaitReady(page);
 
 		await translateAndWait(page);

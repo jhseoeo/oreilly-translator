@@ -1,4 +1,5 @@
 import { splitIntoChunks, replaceCodeBlocks, restoreCodeBlocks } from '../lib/chunker';
+import { GeminiProvider } from '../lib/llm/gemini';
 
 let originalHtml: string | null = null;
 let translatedHtml: string | null = null;
@@ -91,7 +92,11 @@ async function onTranslateClick() {
 	originalHtml = container.innerHTML;
 
 	try {
-		await translatePage(container);
+		const errors = await translatePage(container);
+
+		if (errors.length > 0) {
+			console.error("[O'Reilly Translator] Chunk errors:", errors);
+		}
 
 		translatedHtml = container.innerHTML;
 		isShowingTranslation = true;
@@ -140,51 +145,75 @@ function applyHtmlToContainer(container: Element, html: string) {
 	container.innerHTML = html;
 }
 
-async function translatePage(container: Element) {
+async function translatePage(container: Element): Promise<string[]> {
 	const chunks = splitIntoChunks(container);
 	console.log(`[O'Reilly Translator] Split into ${chunks.length} chunks`);
 
+	const settings = await chrome.storage.local.get(['geminiApiKey', 'targetLanguage']);
+	const apiKey = settings.geminiApiKey as string | undefined;
+
+	if (!apiKey) {
+		return ['Gemini API Key is missing. Please set it in the extension popup.'];
+	}
+
+	const targetLanguage = (settings.targetLanguage as string) || 'Korean';
+	const provider = new GeminiProvider();
 	let previousContext = '';
+	const errors: string[] = [];
 
 	for (const chunk of chunks) {
 		const { cleaned, codeMap } = replaceCodeBlocks(chunk.html);
 
-		// 번역 요청
-		const response = await chrome.runtime.sendMessage({
-			type: 'TRANSLATE_CHUNK',
-			text: cleaned,
-			previousContext: previousContext || undefined
-		});
+		// Create placeholder and store original elements
+		const placeholder = document.createElement('div');
+		placeholder.className = 'oreilly-translator-streaming';
+		const firstElement = chunk.elements[0];
+		const parent = firstElement.parentElement;
 
-		if (response?.error) {
-			console.error(`[O'Reilly Translator] Chunk ${chunk.index} error:`, response.error);
-			continue;
+		if (!parent) continue;
+
+		parent.insertBefore(placeholder, firstElement);
+		const fragment = document.createDocumentFragment();
+		for (const el of chunk.elements) {
+			fragment.appendChild(el);
 		}
 
-		if (response?.translatedText) {
-			const restored = restoreCodeBlocks(response.translatedText, codeMap);
+		try {
+			let streamedText = '';
+			const result = await provider.translateStream(
+				apiKey,
+				{
+					text: cleaned,
+					targetLanguage,
+					previousContext: previousContext || undefined
+				},
+				(text) => {
+					streamedText += text;
+					placeholder.innerHTML = streamedText;
+				}
+			);
 
-			// 원본 요소들을 번역 결과로 교체
+			// Apply final HTML with code blocks restored
+			const restored = restoreCodeBlocks(result.translatedText, codeMap);
 			const tempDiv = document.createElement('div');
 			tempDiv.innerHTML = restored;
 
-			// 첫 번째 원본 요소 앞에 번역 결과를 삽입
-			const firstElement = chunk.elements[0];
-			const parent = firstElement.parentElement;
-
-			if (parent) {
-				while (tempDiv.firstChild) {
-					parent.insertBefore(tempDiv.firstChild, firstElement);
-				}
-				for (const el of chunk.elements) {
-					el.remove();
-				}
+			while (tempDiv.firstChild) {
+				parent.insertBefore(tempDiv.firstChild, placeholder);
 			}
+			placeholder.remove();
 
-			// 다음 청크를 위한 컨텍스트 (마지막 500자)
-			previousContext = response.translatedText.slice(-500);
+			previousContext = result.translatedText.slice(-500);
+		} catch (err) {
+			const errMsg = err instanceof Error ? err.message : String(err);
+			console.error(`[O'Reilly Translator] Chunk ${chunk.index} error:`, errMsg);
+			errors.push(`Chunk ${chunk.index}: ${errMsg}`);
+			parent.insertBefore(fragment, placeholder);
+			placeholder.remove();
 		}
 	}
+
+	return errors;
 }
 
 // 챕터 이동 감지 — URL 변경 + #sbo-rt-content 변경을 모두 감시

@@ -12,4 +12,10 @@ export interface TranslateResponse {
 
 export interface LLMProvider {
 	translate(apiKey: string, request: TranslateRequest): Promise<TranslateResponse>;
+	translateStream(
+		apiKey: string,
+		request: TranslateRequest,
+		onDelta: (text: string) => void,
+		signal?: AbortSignal
+	): Promise<TranslateResponse>;
 }
