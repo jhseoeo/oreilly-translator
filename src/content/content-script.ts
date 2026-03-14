@@ -98,18 +98,21 @@ async function onTranslateClick() {
 			console.error("[O'Reilly Translator] Chunk errors:", errors);
 		}
 
-		translatedHtml = container.innerHTML;
-		isShowingTranslation = true;
+		// 번역 결과가 원문과 다를 때만 캐시 및 토글 활성화
+		const currentHtml = container.innerHTML;
+		if (currentHtml !== originalHtml) {
+			translatedHtml = currentHtml;
+			isShowingTranslation = true;
 
-		// 캐시에 저장
-		await chrome.runtime.sendMessage({
-			type: 'SET_CACHED_TRANSLATION',
-			url: location.href,
-			html: translatedHtml
-		});
+			await chrome.runtime.sendMessage({
+				type: 'SET_CACHED_TRANSLATION',
+				url: location.href,
+				html: translatedHtml
+			});
 
-		toggleBtn.style.display = 'block';
-		toggleBtn.innerText = 'Original';
+			toggleBtn.style.display = 'block';
+			toggleBtn.innerText = 'Original';
+		}
 	} catch (err) {
 		console.error("[O'Reilly Translator] Translation failed:", err);
 	} finally {
