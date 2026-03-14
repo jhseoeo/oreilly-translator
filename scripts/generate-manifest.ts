@@ -23,8 +23,6 @@ function generateManifestContent() {
 		host_permissions: [
 			'*://learning.oreilly.com/library/view/*',
 			'*://www.oreilly.com/library/view/*',
-			'*://api.openai.com/*',
-			'*://api.anthropic.com/*',
 			'*://generativelanguage.googleapis.com/*'
 		],
 		background: {

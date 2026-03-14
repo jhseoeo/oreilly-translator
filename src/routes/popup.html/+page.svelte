@@ -1,14 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 
-	type ProviderType = 'openai' | 'claude' | 'gemini';
-
-	const PROVIDERS: { value: ProviderType; label: string; placeholder: string }[] = [
-		{ value: 'openai', label: 'OpenAI', placeholder: 'sk-...' },
-		{ value: 'claude', label: 'Claude', placeholder: 'sk-ant-...' },
-		{ value: 'gemini', label: 'Gemini', placeholder: 'AI...' }
-	];
-
 	const LANGUAGES = [
 		'Korean',
 		'Japanese',
@@ -25,31 +17,18 @@
 		'Indonesian'
 	];
 
-	let selectedProvider: ProviderType = $state('openai');
-	let apiKeys: Record<ProviderType, string> = $state({ openai: '', claude: '', gemini: '' });
+	let apiKey = $state('');
 	let targetLanguage = $state('Korean');
 	let autoTranslate = $state(false);
 	let isSaved = $state(false);
 	let cacheCount = $state(0);
 	let cacheSizeKB = $state(0);
 
-	const currentProvider = $derived(PROVIDERS.find((p) => p.value === selectedProvider)!);
-
 	onMount(() => {
 		chrome.storage.local.get(
-			[
-				'selectedProvider',
-				'openaiApiKey',
-				'claudeApiKey',
-				'geminiApiKey',
-				'targetLanguage',
-				'autoTranslate'
-			],
+			['geminiApiKey', 'targetLanguage', 'autoTranslate'],
 			(result) => {
-				if (result.selectedProvider) selectedProvider = result.selectedProvider as ProviderType;
-				if (result.openaiApiKey) apiKeys.openai = result.openaiApiKey as string;
-				if (result.claudeApiKey) apiKeys.claude = result.claudeApiKey as string;
-				if (result.geminiApiKey) apiKeys.gemini = result.geminiApiKey as string;
+				if (result.geminiApiKey) apiKey = result.geminiApiKey as string;
 				if (result.targetLanguage) targetLanguage = result.targetLanguage as string;
 				if (result.autoTranslate !== undefined)
 					autoTranslate = result.autoTranslate as boolean;
@@ -61,10 +40,7 @@
 	function saveSettings() {
 		chrome.storage.local.set(
 			{
-				selectedProvider,
-				openaiApiKey: apiKeys.openai,
-				claudeApiKey: apiKeys.claude,
-				geminiApiKey: apiKeys.gemini,
+				geminiApiKey: apiKey,
 				targetLanguage,
 				autoTranslate
 			},
@@ -117,32 +93,16 @@
 	</div>
 
 	<div class="space-y-4">
-		<!-- LLM Provider -->
-		<div>
-			<label for="provider" class="mb-1 block text-sm font-medium text-slate-700"
-				>LLM Provider</label
-			>
-			<select
-				id="provider"
-				bind:value={selectedProvider}
-				class="w-full rounded-md border border-slate-300 bg-white p-2 text-sm focus:border-orange-500 focus:ring-1 focus:ring-orange-500 focus:outline-none"
-			>
-				{#each PROVIDERS as provider}
-					<option value={provider.value}>{provider.label}</option>
-				{/each}
-			</select>
-		</div>
-
 		<!-- API Key -->
 		<div>
 			<label for="apiKey" class="mb-1 block text-sm font-medium text-slate-700"
-				>{currentProvider.label} API Key</label
+				>Gemini API Key</label
 			>
 			<input
 				type="password"
 				id="apiKey"
-				bind:value={apiKeys[selectedProvider]}
-				placeholder={currentProvider.placeholder}
+				bind:value={apiKey}
+				placeholder="AI..."
 				class="w-full rounded-md border border-slate-300 p-2 text-sm focus:border-orange-500 focus:ring-1 focus:ring-orange-500 focus:outline-none"
 			/>
 			<p class="mt-1 text-xs text-slate-500">Stored locally in your browser.</p>

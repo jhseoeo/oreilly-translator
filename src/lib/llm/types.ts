@@ -1,4 +1,4 @@
-export type ProviderType = 'openai' | 'claude' | 'gemini';
+export type ProviderType = 'gemini';
 
 export interface TranslateRequest {
 	text: string;

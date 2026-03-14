@@ -26,7 +26,7 @@ test.describe('Auto Translate', () => {
 		// 팝업에서 설정
 		const popup = await context.newPage();
 		await popup.goto(`chrome-extension://${extensionId}/popup.html`);
-		await popup.locator('#provider').selectOption('gemini');
+
 		await popup.locator('#apiKey').fill(GEMINI_API_KEY!);
 		await popup.locator('#language').selectOption('Korean');
 
@@ -75,7 +75,7 @@ test.describe('Auto Translate', () => {
 		// 팝업에서 설정 (자동 번역 OFF — 기본값)
 		const popup = await context.newPage();
 		await popup.goto(`chrome-extension://${extensionId}/popup.html`);
-		await popup.locator('#provider').selectOption('gemini');
+
 		await popup.locator('#apiKey').fill(GEMINI_API_KEY!);
 		await popup.getByRole('button', { name: 'Save Settings' }).click();
 		await expect(popup.getByRole('button', { name: 'Saved!' })).toBeVisible();

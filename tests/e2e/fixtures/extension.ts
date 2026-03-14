@@ -29,6 +29,17 @@ export const test = base.extend<{ context: BrowserContext; extensionId: string }
 			],
 			viewport: { width: 1280, height: 720 }
 		});
+
+		// 이전 테스트에서 남은 확장 프로그램 설정 초기화
+		// (로그인 세션 쿠키는 유지, chrome.storage.local만 초기화)
+		let background: ReturnType<BrowserContext['serviceWorkers']>[number];
+		if (context.serviceWorkers().length > 0) {
+			background = context.serviceWorkers()[0];
+		} else {
+			background = await context.waitForEvent('serviceworker');
+		}
+		await background.evaluate(() => chrome.storage.local.clear());
+
 		await use(context);
 		await context.close();
 	},

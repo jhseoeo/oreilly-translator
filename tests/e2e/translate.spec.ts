@@ -12,6 +12,14 @@ const TEST_URL =
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 
+/** Qualified Messenger iframe 제거 — 클릭 가로채기 방지 */
+async function removeOverlays(page: import('@playwright/test').Page) {
+	await page.evaluate(() => {
+		document.querySelector('#q-messenger-frame')?.remove();
+		document.querySelectorAll('[id*="qualified"]').forEach((el) => el.remove());
+	});
+}
+
 async function setupGeminiSettings(
 	context: Awaited<ReturnType<typeof import('@playwright/test').chromium.launchPersistentContext>>,
 	extensionId: string
@@ -19,7 +27,6 @@ async function setupGeminiSettings(
 	const popup = await context.newPage();
 	await popup.goto(`chrome-extension://${extensionId}/popup.html`);
 
-	await popup.locator('#provider').selectOption('gemini');
 	await popup.locator('#apiKey').fill(GEMINI_API_KEY!);
 	await popup.locator('#language').selectOption('Korean');
 
@@ -33,39 +40,28 @@ async function setupGeminiSettings(
 async function navigateAndWaitReady(page: import('@playwright/test').Page) {
 	await page.goto(TEST_URL, { waitUntil: 'domcontentloaded' });
 
-	// 디버깅: 현재 URL 확인
-	console.log('[DEBUG] Current URL:', page.url());
-
 	// 로그인 리다이렉트 감지
 	await page.waitForTimeout(3000);
-	console.log('[DEBUG] URL after wait:', page.url());
-
-	if (page.url().includes('/member/login') || page.url().includes('accounts.')) {
+	if (
+		page.url().includes('/member/login') ||
+		page.url().includes('accounts.') ||
+		page.url().includes('start-trial')
+	) {
 		throw new Error(`Not logged in — redirected to: ${page.url()}`);
 	}
 
 	// SPA 콘텐츠 로드 대기
 	await page.waitForSelector('#sbo-rt-content', { timeout: 30_000 });
-	console.log('[DEBUG] #sbo-rt-content found');
 
-	// Qualified Messenger iframe 제거 (클릭 가로채기 방지)
-	await page.evaluate(() => {
-		document.querySelector('#q-messenger-frame')?.remove();
-		document.querySelectorAll('[id*="qualified"]').forEach((el) => el.remove());
-	});
+	await removeOverlays(page);
 
 	// content script의 Translate 버튼 대기
 	await page.waitForSelector('#oreilly-translate-btn', { timeout: 30_000 });
-	console.log('[DEBUG] #oreilly-translate-btn found');
 }
 
 /** 번역 실행 후 완료까지 대기 — 토글 버튼 출현으로 확인 */
 async function translateAndWait(page: import('@playwright/test').Page) {
-	// 콘솔 에러 수집 (디버깅용)
-	const errors: string[] = [];
-	page.on('console', (msg) => {
-		if (msg.type() === 'error') errors.push(msg.text());
-	});
+	await removeOverlays(page);
 
 	const translateBtn = page.locator('#oreilly-translate-btn');
 	await translateBtn.click();
@@ -73,11 +69,6 @@ async function translateAndWait(page: import('@playwright/test').Page) {
 	// 토글 버튼이 나타날 때까지 대기 (번역 완료 확인)
 	const toggleBtn = page.locator('#oreilly-toggle-btn');
 	await expect(toggleBtn).toBeVisible({ timeout: 120_000 });
-
-	// 번역 실패 시 에러 로그 출력
-	if (errors.length > 0) {
-		console.log('Console errors during translation:', errors);
-	}
 
 	return { translateBtn, toggleBtn };
 }
@@ -111,12 +102,6 @@ test.describe('Translation', () => {
 		const page = await context.newPage();
 		await navigateAndWaitReady(page);
 
-		// Qualified Messenger iframe 제거 (클릭 가로채기 방지)
-		await page.evaluate(() => {
-			document.querySelector('#q-messenger-frame')?.remove();
-			document.querySelector('[id*="qualified"]')?.remove();
-		});
-
 		// 원문 텍스트 저장
 		const content = page.locator('#sbo-rt-content');
 		const originalText = await content.innerText();
@@ -127,19 +112,15 @@ test.describe('Translation', () => {
 		const translatedText = await content.innerText();
 		expect(translatedText).not.toBe(originalText);
 
-		// iframe 재제거
-		await page.evaluate(() => document.querySelector('#q-messenger-frame')?.remove());
-
 		// Original 토글 → 원문 복원
+		await removeOverlays(page);
 		await toggleBtn.click();
 		await expect(toggleBtn).toContainText('Translated');
 		const restoredText = await content.innerText();
 		expect(restoredText).toBe(originalText);
 
-		// iframe 재제거
-		await page.evaluate(() => document.querySelector('#q-messenger-frame')?.remove());
-
 		// Translated 토글 → 번역문 복원
+		await removeOverlays(page);
 		await toggleBtn.click();
 		await expect(toggleBtn).toContainText('Original');
 		const reTranslatedText = await content.innerText();
@@ -164,8 +145,8 @@ test.describe('Translation', () => {
 		await page.goto('https://learning.oreilly.com/');
 		await navigateAndWaitReady(page);
 
-		// iframe 재제거 후 Translate 다시 클릭 — 캐시에서 즉시 로드되어야 함
-		await page.evaluate(() => document.querySelector('#q-messenger-frame')?.remove());
+		// Translate 다시 클릭 — 캐시에서 즉시 로드되어야 함
+		await removeOverlays(page);
 		const translateBtn = page.locator('#oreilly-translate-btn');
 		await translateBtn.click();
 

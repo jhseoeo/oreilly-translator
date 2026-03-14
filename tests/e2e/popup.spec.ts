@@ -1,26 +1,15 @@
 import { test, expect } from './fixtures/extension';
 
 test.describe('Popup UI', () => {
-	test('can select LLM provider', async ({ context, extensionId }) => {
+	test('has Gemini API key input', async ({ context, extensionId }) => {
 		const popup = await context.newPage();
 		await popup.goto(`chrome-extension://${extensionId}/popup.html`);
 
-		const providerSelect = popup.locator('#provider');
-		await expect(providerSelect).toBeVisible();
-
-		// OpenAI 기본 선택 확인
-		await expect(providerSelect).toHaveValue('openai');
-
-		// Claude로 변경
-		await providerSelect.selectOption('claude');
-		await expect(providerSelect).toHaveValue('claude');
-
-		// API Key label이 변경되는지 확인
-		await expect(popup.locator('label[for="apiKey"]')).toContainText('Claude API Key');
-
-		// Gemini로 변경
-		await providerSelect.selectOption('gemini');
+		// Gemini API Key 라벨 확인
 		await expect(popup.locator('label[for="apiKey"]')).toContainText('Gemini API Key');
+
+		// API Key 입력 필드 존재
+		await expect(popup.locator('#apiKey')).toBeVisible();
 	});
 
 	test('can select target language', async ({ context, extensionId }) => {
@@ -60,30 +49,13 @@ test.describe('Popup UI', () => {
 		const saveBtn = popup.getByRole('button', { name: 'Save Settings' });
 		await saveBtn.click();
 
-		// "Saved!" 표시 확인 — 버튼 텍스트가 바뀌므로 locator를 텍스트로 찾음
+		// "Saved!" 표시 확인
 		await expect(popup.getByRole('button', { name: 'Saved!' })).toBeVisible();
 
 		// 2초 후 원래로 돌아오는지 확인
-		await expect(popup.getByRole('button', { name: 'Save Settings' })).toBeVisible({ timeout: 3000 });
-	});
-
-	test('each provider has independent API key', async ({ context, extensionId }) => {
-		const popup = await context.newPage();
-		await popup.goto(`chrome-extension://${extensionId}/popup.html`);
-
-		// OpenAI 키 입력
-		await popup.locator('#apiKey').fill('openai-key');
-		await popup.locator('#provider').selectOption('claude');
-
-		// Claude로 전환하면 키가 비어있어야 함
-		await expect(popup.locator('#apiKey')).toHaveValue('');
-
-		// Claude 키 입력
-		await popup.locator('#apiKey').fill('claude-key');
-
-		// 다시 OpenAI로 돌아가면 이전 키 유지
-		await popup.locator('#provider').selectOption('openai');
-		await expect(popup.locator('#apiKey')).toHaveValue('openai-key');
+		await expect(popup.getByRole('button', { name: 'Save Settings' })).toBeVisible({
+			timeout: 3000
+		});
 	});
 
 	test('shows cache stats and clear button', async ({ context, extensionId }) => {

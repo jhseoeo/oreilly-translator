@@ -1,5 +1,4 @@
 import { getProvider } from '../lib/llm';
-import type { ProviderType } from '../lib/llm';
 import {
 	getCachedTranslation,
 	setCachedTranslation,
@@ -54,30 +53,18 @@ async function handleTranslation(
 	text: string,
 	previousContext?: string
 ): Promise<{ translatedText?: string; error?: string }> {
-	const settings = await chrome.storage.local.get([
-		'selectedProvider',
-		'openaiApiKey',
-		'claudeApiKey',
-		'geminiApiKey',
-		'targetLanguage'
-	]);
+	const settings = await chrome.storage.local.get(['geminiApiKey', 'targetLanguage']);
 
-	const providerType = (settings.selectedProvider as ProviderType) || 'openai';
-	const apiKeyMap: Record<ProviderType, string | undefined> = {
-		openai: settings.openaiApiKey as string | undefined,
-		claude: settings.claudeApiKey as string | undefined,
-		gemini: settings.geminiApiKey as string | undefined
-	};
-	const apiKey = apiKeyMap[providerType];
+	const apiKey = settings.geminiApiKey as string | undefined;
 
 	if (!apiKey) {
-		return { error: `API Key for ${providerType} is missing. Please set it in the extension popup.` };
+		return { error: 'Gemini API Key is missing. Please set it in the extension popup.' };
 	}
 
 	const targetLanguage = (settings.targetLanguage as string) || 'Korean';
 
 	try {
-		const provider = getProvider(providerType);
+		const provider = getProvider('gemini');
 		return await provider.translate(apiKey, { text, targetLanguage, previousContext });
 	} catch (error: unknown) {
 		return { error: error instanceof Error ? error.message : String(error) };
