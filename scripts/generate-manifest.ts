@@ -16,11 +16,17 @@ const rootDir = join(__dirname, '..');
 function generateManifestContent() {
 	return {
 		manifest_version: 3,
-		name: 'Example Chrome Extension',
+		name: "O'Reilly Translator",
 		version: '1.0.0',
-		description: 'Example chrome extension',
-		permissions: ['storage', 'alarms', 'activeTab', 'notifications'],
-		host_permissions: ['*://*/*'],
+		description: "Translate O'Reilly e-book pages into your preferred language.",
+		permissions: ['storage', 'activeTab'],
+		host_permissions: [
+			'*://learning.oreilly.com/library/view/*',
+			'*://www.oreilly.com/library/view/*',
+			'*://api.openai.com/*',
+			'*://api.anthropic.com/*',
+			'*://generativelanguage.googleapis.com/*'
+		],
 		background: {
 			service_worker: 'background/service-worker.js',
 			type: 'module'
@@ -30,7 +36,10 @@ function generateManifestContent() {
 		},
 		content_scripts: [
 			{
-				matches: ['*://*/*'],
+				matches: [
+					'*://learning.oreilly.com/library/view/*',
+					'*://www.oreilly.com/library/view/*'
+				],
 				js: ['content/content-script.js']
 			}
 		]
